@@ -700,7 +700,10 @@ function init(){
   if(savedMe){
     const match=AGENTS_FLAT.find(a=>a.n.toLowerCase()===savedMe.toLowerCase());
     ME=match?match.n:savedMe;
-    const tk=savedTeam||getTeamOf(ME);
+    // L'équipe enregistrée sur le téléphone ne prime que si l'agent y figure encore (changements d'équipe)
+    const inT=k=>TEAMS[k]&&TEAMS[k].agents.some(a=>a.n.toLowerCase()===ME.toLowerCase());
+    const tk=(savedTeam&&inT(savedTeam))?savedTeam:(Object.keys(TEAMS).find(inT)||savedTeam||getTeamOf(ME));
+    if(tk!==savedTeam)spk('ritmo_team',tk);
     MY_TEAM=tk;
     bootApp(); return;
   }
