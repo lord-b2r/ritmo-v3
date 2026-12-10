@@ -455,7 +455,16 @@ function bootApp(){
   document.getElementById('pg-team').textContent='Vue manager - donnees en temps reel';
   buildSalesFilter();
   loadData();
-  setInterval(loadData,60000);
+  startAutoRefresh();
+}
+
+// Rafraichissement : toutes les 5 min, seulement si la page est a l'ecran
+var REFRESH_MS=5*60000,lastLoad=0,loading=false;
+function startAutoRefresh(){
+  setInterval(function(){if(!document.hidden)loadData();},REFRESH_MS);
+  document.addEventListener('visibilitychange',function(){
+    if(!document.hidden&&Date.now()-lastLoad>REFRESH_MS)loadData();
+  });
 }
 
 function buildTeamFilter(){} // deprecated
@@ -498,14 +507,21 @@ function workedDaysElapsed(){
 }
 function scCMonth(score){var avg=score/workedDaysElapsed();return avg>2?'blue':avg>=2?'grn':avg>=1.5?'ora':'red';}
 
+// Lecture allegee : 60 derniers jours, sans fu_list (jamais relu, ~85 % du volume)
+var EOD_COLS='id,agent,team,date,timestamp,created_at,rdv_ih,rdv_og,notes_ih,notes_og,vente_ih,vente_og,total_vente,total_pos,ac,instal,leads_fu,noshow,outlook,crm,mot_jour,score,ventes_detail';
 async function loadData(){
+  if(loading)return;loading=true;
   setSd('ld');
   try{
-    var res=await fetch(SB+'/rest/v1/eod_reports?order=timestamp.desc&limit=2000',{headers:{'apikey':SK,'Authorization':'Bearer '+SK}});
+    var since=Date.now()-60*86400000;
+    var res=await fetch(SB+'/rest/v1/eod_reports?select='+EOD_COLS+'&timestamp=gte.'+since+'&order=timestamp.desc&limit=5000',{headers:{'apikey':SK,'Authorization':'Bearer '+SK}});
+    if(!res.ok)throw new Error('HTTP '+res.status);
     var data=await res.json();
-    REPORTS=data;
+    if(!Array.isArray(data))throw new Error('Reponse inattendue');
+    REPORTS=data;lastLoad=Date.now();
     setSd('ok');
-  }catch(e){setSd('err');}
+  }catch(e){setSd('err');} // en cas d'erreur, on garde les donnees deja affichees
+  loading=false;
   renderAll();
 }
 
